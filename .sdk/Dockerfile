@@ -24,6 +24,9 @@ ARG CARTESI_VALIDATOR_TELEMETRY_ADDRESS=:10003
 ARG CARTESI_CLAIMER_TELEMETRY_ADDRESS=:10004
 ARG CARTESI_JSONRPC_API_TELEMETRY_ADDRESS=:10005
 ARG CARTESI_PRT_TELEMETRY_ADDRESS=:10006 # 10003
+
+ARG BASE_PATH=/mnt
+ARG NODE_PATH=${BASE_PATH}/cartesi-rollups-node
 # =============================================================================
 # STAGE: foundry-installer
 #
@@ -123,26 +126,6 @@ ARG NITRO_VERSION
 WORKDIR /usr/local/src
 ADD https://github.com/leahneukirchen/nitro.git#${NITRO_VERSION} /usr/local/src
 RUN make
-
-################################################################################
-# install telegraf
-FROM common-env AS telegraf
-ARG TELEGRAF_VERSION
-ARG TARGETARCH
-WORKDIR /tmp
-RUN <<EOF
-set -e
-curl -fsSL https://dl.influxdata.com/telegraf/releases/telegraf-${TELEGRAF_VERSION}_linux_${TARGETARCH}.tar.gz \
-    -o ./telegraf.tar.gz;
-case "${TARGETARCH}" in
-    amd64) echo "f7f255210961a6dc1601b3ef987c6547116d88a8d64438a5a0b644b8357d577b /tmp/telegraf.tar.gz" | sha256sum --check ;;
-    arm64) echo "4fa17feca4bd0759dffa4d2a0cb6b88dda9c3e9be482d2a4dca3151fa8356e4c /tmp/telegraf.tar.gz" | sha256sum --check ;;
-    *) echo "unsupported architecture: ${TARGETARCH}"; exit 1 ;;
-esac
-tar -xvzf /tmp/telegraf.tar.gz -C / --strip-components=2 telegraf-${TELEGRAF_VERSION}/usr/bin/telegraf
-cp /usr/bin/telegraf /usr/local/bin/telegraf
-telegraf --version
-EOF
 
 ################################################################################
 # config skel
@@ -985,7 +968,9 @@ COPY --from=foundry /usr/local/bin/cast /usr/local/bin/
 COPY --from=su-exec /usr/local/bin/su-exec /usr/local/bin/
 COPY --from=nitro /usr/local/src/nitro /usr/local/bin/
 COPY --from=nitro /usr/local/src/nitroctl /usr/local/bin/
-COPY --from=telegraf /usr/local/bin/telegraf /usr/local/bin/
+# COPY --from=telegraf /usr/local/bin/telegraf /usr/local/bin/
+ARG TELEGRAF_VERSION
+FROM docker.io/library/telegraf:${TELEGRAF_VERSION}-scratch AS telegraf
 COPY --from=skel / /
 
 ARG STATE_FILE
@@ -1000,7 +985,8 @@ chown -R cartesi:cartesi /run/nitro
 chmod +x /etc/nitro/*/run
 EOF
 
-ARG BASE_PATH=/mnt
+ARG BASE_PATH
+ARG NODE_PATH
 ENV BASE_PATH=${BASE_PATH}
 
 ENV NODE_PATH=${BASE_PATH}/cartesi-rollups-node
@@ -1037,6 +1023,7 @@ ENV CARTESI_INSPECT_ADDRESS=localhost:${CARTESI_INSPECT_PORT}
 ARG CARTESI_JSONRPC_API_PORT
 ENV CARTESI_JSONRPC_API_PORT=${CARTESI_JSONRPC_API_PORT}
 ENV CARTESI_JSONRPC_API_ADDRESS=localhost:${CARTESI_JSONRPC_API_PORT}
+ARG NODE_PATH
 ENV CARTESI_SNAPSHOTS_DIR=${NODE_PATH}/snapshots
 
 ARG CARTESI_NODE_TELEMETRY_ADDRESS
@@ -1070,6 +1057,7 @@ ENV POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 ARG POSTGRES_DB=rollupsdb
 ENV POSTGRES_DB=${POSTGRES_DB}
 ENV CARTESI_DATABASE_CONNECTION=postgres://postgres:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}?sslmode=disable
+ARG BASE_PATH
 ENV PGDATA=${BASE_PATH}/database
 
 ENV CARTESI_CONTRACTS_INPUT_BOX_ADDRESS=0xEbE9f4Dfc04ae10bBeE663859c3dc5A23f94eA3C
