@@ -1,16 +1,15 @@
 # syntax=docker.io/docker/dockerfile:1
 
-ARG EMULATOR_VERSION=0.22.0
+ARG EMULATOR_VERSION=0.23.0
 ARG MACHINE_LINUX_VERSION=0.21.0
 ARG KERNEL_VERSION=6.5.13-ctsi-2
 ARG NITRO_VERSION=c937fa4fd202074dd250086ebd92de6884968b84 # 0.8.1
 ARG SU_EXEC_VERSION=0.3
-ARG TELEGRAF_VERSION=1.40.1
-ARG ROLLUPSNODE_VERSION=2.0.0-alpha.14
-ARG CARTESI_ROLLUPS_VERSION=3.0.0-alpha.10
-ARG CARTESI_PRT_VERSION=3.0.0-alpha.7
+ARG TELEGRAF_VERSION=1.40.4
+ARG ROLLUPSNODE_VERSION=2.0.0-beta.1
+ARG CARTESI_ROLLUPS_VERSION=3.0.0-beta.1
+ARG CARTESI_PRT_VERSION=3.0.0-beta.1
 ARG CARTESI_ROLLUPS_PRT_REPO=https://github.com/cartesi/dave.git
-ARG CUSTOM_CONTRACTS_VERSION=d1f06fc84398a0209f1068b7d1c2dd32d3a6af0a
 ARG FOUNDRY_VERSION=1.5.1
 ARG XGENEXT2_VERSION=1.5.6
 ARG STATE_FILE=/opt/cartesi/devnet/localhost-state.json
@@ -31,8 +30,12 @@ ARG CARTESI_PRT_TELEMETRY_ADDRESS=:10006 # 10003
 # =============================================================================
 
 # baseimage args
-ARG DEBIAN_TAG=bookworm-20261006-slim
-ARG DEBIAN_DIGEST=sha256:f6e2cfac5cf956ea044b4bd75e6397b4372ad88fe00908045e9a0d21712ae3ba
+ARG DEBIAN_TAG=trixie-20261123-slim
+ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+
+# postgres image args
+ARG POSTGRES_TAG=18-trixie
+ARG POSTGRES_DIGEST=sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
 ###
 # base image stage
@@ -132,8 +135,8 @@ set -e
 curl -fsSL https://dl.influxdata.com/telegraf/releases/telegraf-${TELEGRAF_VERSION}_linux_${TARGETARCH}.tar.gz \
     -o ./telegraf.tar.gz;
 case "${TARGETARCH}" in
-    amd64) echo "3a6cfa0ab1b08a31687d80b3813304706280dba789348b5dad539bdbe0a72d52 /tmp/telegraf.tar.gz" | sha256sum --check ;;
-    arm64) echo "ad585998c635e065ef3c5ffed4c1974731ac280f2947a04179a70c205b3147af /tmp/telegraf.tar.gz" | sha256sum --check ;;
+    amd64) echo "f7f255210961a6dc1601b3ef987c6547116d88a8d64438a5a0b644b8357d577b /tmp/telegraf.tar.gz" | sha256sum --check ;;
+    arm64) echo "4fa17feca4bd0759dffa4d2a0cb6b88dda9c3e9be482d2a4dca3151fa8356e4c /tmp/telegraf.tar.gz" | sha256sum --check ;;
     *) echo "unsupported architecture: ${TARGETARCH}"; exit 1 ;;
 esac
 tar -xvzf /tmp/telegraf.tar.gz -C / --strip-components=2 telegraf-${TELEGRAF_VERSION}/usr/bin/telegraf
@@ -883,8 +886,8 @@ kill \$anvil_pid
 wait \$anvil_pid
 EOF
 
-# authority 0x9d78ba87a2ebf699602fc6d692ebaafb4f479cc7
-# app address 0x3a53856a1440ac887721501d2d13a6c82b7310c0
+# authority 0xa74f0b11c33f56cc8ab0d05111233d4d7dbdc9df
+# app address 0xcc8e58afa15a108e9a6b2f3a3bfbdad4aae976ec
 
 RUN mkdir -p $(dirname ${STATE_FILE}) $(dirname ${CONTRACTS_ENV})
 
@@ -901,7 +904,7 @@ RUN /dump-devnet-state.sh
 #
 # =============================================================================
 
-FROM postgres:16-trixie AS base-cartesapp-sdk
+FROM postgres:${POSTGRES_TAG}@${POSTGRES_DIGEST} AS base-cartesapp-sdk
 ARG TARGETARCH
 
 # Download system dependencies required at runtime.
@@ -953,6 +956,7 @@ xgenext2fs --version
 EOF
 
 ARG ROLLUPSNODE_VERSION
+COPY .sdk/cartesi-rollups-node-v2.0.0-beta.1_amd64.deb /tmp/cartesi-rollups-node.deb
 RUN <<EOF
 set -e
 curl -s -L -o /tmp/cartesi-rollups-node.deb https://github.com/cartesi/rollups-node/releases/download/v${ROLLUPSNODE_VERSION}/cartesi-rollups-node-v${ROLLUPSNODE_VERSION}_${TARGETARCH}.deb
@@ -1069,11 +1073,11 @@ ENV CARTESI_DATABASE_CONNECTION=postgres://postgres:${POSTGRES_PASSWORD}@localho
 ENV PGDATA=${BASE_PATH}/database
 
 ENV CARTESI_CONTRACTS_INPUT_BOX_ADDRESS=0xEbE9f4Dfc04ae10bBeE663859c3dc5A23f94eA3C
-ENV CARTESI_CONTRACTS_QUORUM_FACTORY_ADDRESS=0x0754D5Eb680c71bf469B39e48C5b64AB0813fdb9
-ENV CARTESI_CONTRACTS_AUTHORITY_FACTORY_ADDRESS=0xB4d29c86e36385b5321a453C34D288AEB0ad11f9
-ENV CARTESI_CONTRACTS_APPLICATION_FACTORY_ADDRESS=0x35Cd91f13141Bb6A6FC69E1eeDD241bbA1Ddd45F
-ENV CARTESI_CONTRACTS_SELF_HOSTED_APPLICATION_FACTORY_ADDRESS=0x9e6866A965dC5f99f95EF6B0d8399dad18eEf98b
-ENV CARTESI_CONTRACTS_DAVE_APP_FACTORY_ADDRESS=0x57Fa21e52e7749705Ce6BAbe84a7F63E13bA07Ba
+ENV CARTESI_CONTRACTS_QUORUM_FACTORY_ADDRESS=0x97602f62e3F69C37538c3c4Ce168911dacF5b352
+ENV CARTESI_CONTRACTS_AUTHORITY_FACTORY_ADDRESS=0xAd208ee3574eB121C5535D848ba106a6EB5700D2
+ENV CARTESI_CONTRACTS_APPLICATION_FACTORY_ADDRESS=0x04BEA8345Ac754a66068b4ACde66cbC0B114A873
+ENV CARTESI_CONTRACTS_SELF_HOSTED_APPLICATION_FACTORY_ADDRESS=0x2f94A7f9e15f528BFb4e31AF8d2602d4B648D107
+ENV CARTESI_CONTRACTS_DAVE_APP_FACTORY_ADDRESS=0xf3E815d248480D47980aFA45508aF617Ffb2d5d6
 
 
 ENV ACTIVATE_CARTESI_NODE=true
