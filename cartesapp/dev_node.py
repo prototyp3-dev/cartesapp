@@ -233,7 +233,8 @@ def run_dev_node(cfile,node_configs,watch_patterns=['*.py'],watch_path='.'):
 
     class ReloadCartesappEventHandler(PatternMatchingEventHandler):
         def __init__(self, reload_event):
-            super().__init__(patterns=watch_patterns)
+            # watchdog 7 matches "*.py" only at the top of watch_path
+            super().__init__(patterns=watch_patterns + ["**/" + p for p in watch_patterns])
             self.reload_event = reload_event
         def on_modified(self, event):
             self.reload_event.set()
