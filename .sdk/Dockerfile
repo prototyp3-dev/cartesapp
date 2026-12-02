@@ -939,7 +939,6 @@ xgenext2fs --version
 EOF
 
 ARG ROLLUPSNODE_VERSION
-COPY .sdk/cartesi-rollups-node-v2.0.0-beta.1_amd64.deb /tmp/cartesi-rollups-node.deb
 RUN <<EOF
 set -e
 curl -s -L -o /tmp/cartesi-rollups-node.deb https://github.com/cartesi/rollups-node/releases/download/v${ROLLUPSNODE_VERSION}/cartesi-rollups-node-v${ROLLUPSNODE_VERSION}_${TARGETARCH}.deb
